@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ACIT4620 - Computational Intelligence Quiz</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- ===================== HOME SCREEN ===================== -->
+    <div id="home-screen" class="screen active">
+      <header class="hero">
+        <h1>ACIT4620</h1>
+        <p class="subtitle">Computational Intelligence &mdash; Exam Prep</p>
+      </header>
+
+      <div class="stats-bar" id="stats-bar"></div>
+
+      <div class="module-mastery" id="module-mastery"></div>
+
+      <div id="predictor-card" class="predictor-card"></div>
+
+      <div class="study-next-wrapper" id="study-next-wrapper">
+        <button id="btn-study-next" class="btn btn-primary btn-lg study-next-btn">
+          Study Next: Loading...
+        </button>
+      </div>
+
+      <section class="config-section">
+        <h2>Quiz Mode</h2>
+        <div class="mode-grid">
+          <button class="mode-btn active" data-mode="all">All Questions</button>
+          <button class="mode-btn" data-mode="module">By Module</button>
+          <button class="mode-btn" data-mode="weak">Weak Areas</button>
+          <button class="mode-btn" data-mode="exam">Exam Simulation</button>
+          <button class="mode-btn" data-mode="spaced">Due for Review</button>
+        </div>
+
+        <div id="module-filter" class="module-filter hidden">
+          <h3>Select Modules</h3>
+          <div id="module-checkboxes"></div>
+        </div>
+
+        <div class="settings-row">
+          <label>
+            <span>Questions</span>
+            <select id="num-questions">
+              <option value="10">10</option>
+              <option value="20" selected>20</option>
+              <option value="30">30</option>
+              <option value="50">50</option>
+              <option value="0">All</option>
+            </select>
+          </label>
+          <label>
+            <span>Shuffle</span>
+            <input type="checkbox" id="shuffle-toggle" checked>
+          </label>
+          <label>
+            <span>Timer (min)</span>
+            <select id="timer-select">
+              <option value="0" selected>Off</option>
+              <option value="15">15</option>
+              <option value="30">30</option>
+              <option value="45">45</option>
+              <option value="60">60</option>
+              <option value="180">180</option>
+            </select>
+          </label>
+        </div>
+
+        <button id="start-quiz" class="btn btn-primary btn-lg">Start Quiz</button>
+      </section>
+
+      <section class="config-section study-tools">
+        <h2>Study Tools</h2>
+        <div class="tool-grid tool-grid-3">
+          <button id="start-flashcards" class="btn btn-secondary btn-lg">Flashcards</button>
+          <button id="start-math" class="btn btn-secondary btn-lg">Math Practice</button>
+          <button id="start-study-guide" class="btn btn-secondary btn-lg">Study Guide</button>
+          <button id="start-recap" class="btn btn-secondary btn-lg">Quick Recap</button>
+          <button id="start-mistakes" class="btn btn-secondary btn-lg">Mistake Journal</button>
+          <button id="start-eib" class="btn btn-secondary btn-lg">Explain-It-Back</button>
+        </div>
+      </section>
+
+      <section class="config-section">
+        <div class="bottom-actions">
+          <button id="open-import" class="btn btn-secondary">Import Questions</button>
+          <button id="export-questions" class="btn btn-secondary">Export All Questions</button>
+          <button id="reset-progress" class="btn btn-danger">Reset Progress</button>
+        </div>
+      </section>
+
+      <footer class="home-footer">
+        <p>Question bank: <span id="q-count">0</span> questions across <span id="m-count">0</span> modules</p>
+      </footer>
+    </div>
+
+    <!-- ===================== QUIZ SCREEN ===================== -->
+    <div id="quiz-screen" class="screen">
+      <div class="quiz-header">
+        <div class="quiz-progress">
+          <span id="q-progress">1 / 20</span>
+          <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+        </div>
+        <div class="quiz-meta">
+          <span id="quiz-timer" class="timer hidden">00:00</span>
+          <span id="quiz-score" class="score-live">Score: 0</span>
+          <button id="btn-handin" class="btn btn-sm btn-danger">Hand In</button>
+        </div>
+      </div>
+
+      <div id="section-header" class="section-header hidden"></div>
+
+      <div class="question-card" id="question-card">
+        <div class="question-tags">
+          <span class="tag tag-module" id="tag-module"></span>
+          <span class="tag tag-type" id="tag-type"></span>
+          <span class="tag tag-source" id="tag-source"></span>
+        </div>
+        <h2 class="question-text" id="question-text"></h2>
+        <p class="question-hint" id="question-hint"></p>
+        <div class="options-list" id="options-list"></div>
+      </div>
+
+      <div class="quiz-nav">
+        <button id="btn-prev" class="btn btn-secondary" disabled>Previous</button>
+        <button id="btn-check" class="btn btn-primary">Check Answer</button>
+        <button id="btn-next" class="btn btn-primary hidden">Next</button>
+        <button id="btn-finish" class="btn btn-success hidden">Finish Quiz</button>
+      </div>
+
+      <div class="explanation-box hidden" id="explanation-box">
+        <div class="explanation-icon" id="explanation-icon"></div>
+        <p id="explanation-text"></p>
+      </div>
+
+      <div id="confidence-prompt" class="confidence-prompt hidden">
+        <p>How confident were you?</p>
+        <div class="confidence-buttons">
+          <button class="btn btn-conf" data-conf="knew">I knew it</button>
+          <button class="btn btn-conf" data-conf="guessed">Lucky guess</button>
+        </div>
+      </div>
+
+      <div id="mistake-tag-prompt" class="mistake-tag-prompt hidden">
+        <p>What tripped you up?</p>
+        <div class="mistake-tag-buttons">
+          <button class="btn btn-mistake-tag" data-mtag="Confused concepts">Confused concepts</button>
+          <button class="btn btn-mistake-tag" data-mtag="Didn't know">Didn't know</button>
+          <button class="btn btn-mistake-tag" data-mtag="Misread">Misread</button>
+          <button class="btn btn-mistake-tag" data-mtag="Careless">Careless</button>
+        </div>
+      </div>
+
+      <button id="btn-formulas" class="btn-floating hidden" title="Formula Sheet">f(x)</button>
+    </div>
+
+    <!-- ===================== RESULTS SCREEN ===================== -->
+    <div id="results-screen" class="screen">
+      <h1>Quiz Results</h1>
+
+      <div class="score-hero">
+        <div class="score-circle" id="score-circle">
+          <svg viewBox="0 0 120 120">
+            <circle class="track" cx="60" cy="60" r="54"/>
+            <circle class="fill" cx="60" cy="60" r="54" id="score-ring"/>
+          </svg>
+          <div class="score-text" id="score-text">0%</div>
+        </div>
+        <p id="score-detail">0 / 0 correct</p>
+      </div>
+
+      <div class="module-breakdown" id="module-breakdown"></div>
+
+      <div class="results-actions">
+        <button id="btn-review" class="btn btn-secondary">Review Answers</button>
+        <button id="btn-retry-missed" class="btn btn-warning hidden">Retry Missed</button>
+        <button id="btn-generate-prompt" class="btn btn-primary">Generate Claude Prompt</button>
+        <button id="btn-share" class="btn btn-primary">Share Results</button>
+        <button id="btn-home" class="btn btn-secondary">Back to Home</button>
+        <button id="btn-retry" class="btn btn-success">Try Again</button>
+      </div>
+
+      <div id="review-section" class="review-section hidden"></div>
+
+      <div id="prompt-section" class="prompt-section hidden">
+        <h2>Claude Prompt</h2>
+        <p class="prompt-instructions">Copy this prompt and paste it into Claude along with your lecture notes. Claude will generate new questions in the right format. Then use "Import Questions" on the home screen to add them.</p>
+        <textarea id="claude-prompt" readonly></textarea>
+        <button id="copy-prompt" class="btn btn-primary">Copy to Clipboard</button>
+      </div>
+    </div>
+
+    <!-- ===================== FLASHCARD SCREEN ===================== -->
+    <div id="flashcard-screen" class="screen">
+      <div class="fc-header">
+        <span id="fc-progress">1 / 20</span>
+        <button id="fc-home" class="btn btn-secondary">Exit</button>
+      </div>
+      <div class="flashcard-container">
+        <div class="flashcard" id="flashcard">
+          <div class="fc-front" id="fc-front"></div>
+          <div class="fc-back" id="fc-back"></div>
+        </div>
+      </div>
+      <div class="fc-self-grade hidden" id="fc-self-grade">
+        <p>How did you do?</p>
+        <div class="fc-grade-buttons">
+          <button class="btn btn-danger" data-grade="0">Didn't know</button>
+          <button class="btn btn-warning" data-grade="1">Partially knew</button>
+          <button class="btn btn-success" data-grade="2">Knew it</button>
+        </div>
+      </div>
+      <div class="fc-nav">
+        <button id="fc-flip" class="btn btn-primary btn-lg">Flip Card</button>
+        <button id="fc-next" class="btn btn-primary btn-lg hidden">Next Card</button>
+      </div>
+    </div>
+
+    <!-- ===================== WALKTHROUGH LIST SCREEN ===================== -->
+    <div id="walkthrough-list-screen" class="screen">
+      <div class="wt-list-header">
+        <h1>Math Practice</h1>
+        <button id="wt-list-home" class="btn btn-secondary">Back to Home</button>
+      </div>
+      <p class="wt-list-desc">Step-by-step math walkthroughs for exam calculation sections.</p>
+      <div id="wt-list" class="wt-list"></div>
+    </div>
+
+    <!-- ===================== WALKTHROUGH SCREEN ===================== -->
+    <div id="walkthrough-screen" class="screen">
+      <div class="wt-header">
+        <button id="wt-back" class="btn btn-secondary">Back to List</button>
+      </div>
+      <h1 id="wt-title"></h1>
+      <p id="wt-desc" class="wt-desc"></p>
+      <div id="wt-steps"></div>
+      <div class="wt-nav">
+        <button id="wt-reveal" class="btn btn-primary">Reveal Next Step</button>
+        <button id="wt-home" class="btn btn-secondary">Back to Home</button>
+      </div>
+    </div>
+
+    <!-- ===================== STUDY GUIDE LIST ===================== -->
+    <div id="sg-list-screen" class="screen">
+      <div class="sg-list-header">
+        <h1>Study Guide</h1>
+        <button id="sg-list-home" class="btn btn-secondary">Back to Home</button>
+      </div>
+      <p class="sg-list-desc">Read concept explanations, then test yourself.</p>
+      <div id="sg-list" class="sg-list"></div>
+    </div>
+
+    <!-- ===================== STUDY GUIDE DETAIL ===================== -->
+    <div id="sg-screen" class="screen">
+      <div class="sg-header">
+        <button id="sg-back" class="btn btn-secondary">Back to List</button>
+      </div>
+      <div class="sg-tag" id="sg-tag"></div>
+      <h1 id="sg-title"></h1>
+      <p id="sg-desc" class="sg-desc"></p>
+      <div id="sg-sections"></div>
+      <div id="sg-related" class="sg-related hidden"></div>
+      <div class="sg-nav">
+        <button id="sg-reveal" class="btn btn-primary">Reveal Next Section</button>
+        <button id="sg-test" class="btn btn-success hidden">Test Yourself</button>
+        <button id="sg-home" class="btn btn-secondary">Back to Home</button>
+      </div>
+    </div>
+
+    <!-- ===================== RECAP SCREEN ===================== -->
+    <div id="recap-screen" class="screen">
+      <div class="recap-header">
+        <h1>Quick Recap</h1>
+        <button id="recap-home" class="btn btn-secondary">Back to Home</button>
+      </div>
+      <p class="recap-desc">Condensed key facts, formulas, and exam traps per module. Tap a module to expand.</p>
+      <div id="recap-list" class="recap-list"></div>
+    </div>
+
+    <!-- ===================== MISTAKE JOURNAL SCREEN ===================== -->
+    <div id="mistake-screen" class="screen">
+      <div class="mistake-header">
+        <h1>Mistake Journal</h1>
+        <button id="mistake-home" class="btn btn-secondary">Back to Home</button>
+      </div>
+      <div class="mistake-pills" id="mistake-pills"></div>
+      <div id="mistake-list"></div>
+      <div class="mistake-actions">
+        <button id="btn-drill-mistakes" class="btn btn-primary btn-lg hidden">Drill Mistakes</button>
+      </div>
+    </div>
+
+    <!-- ===================== EXPLAIN-IT-BACK SCREEN ===================== -->
+    <div id="eib-screen" class="screen">
+      <div class="eib-header">
+        <span id="eib-progress">1 / 20</span>
+        <button id="eib-exit" class="btn btn-secondary">Exit</button>
+      </div>
+      <div class="eib-question-card">
+        <h2 id="eib-question"></h2>
+      </div>
+      <textarea id="eib-textarea" class="eib-textarea" placeholder="Type your explanation here..."></textarea>
+      <button id="eib-reveal-btn" class="btn btn-primary btn-lg" disabled>Reveal Answer</button>
+      <div id="eib-comparison" class="eib-comparison hidden">
+        <div class="eib-side">
+          <h3>Your Answer</h3>
+          <div id="eib-user-answer" class="eib-answer-text"></div>
+        </div>
+        <div class="eib-side">
+          <h3>Model Answer</h3>
+          <div id="eib-model-answer" class="eib-answer-text"></div>
+        </div>
+      </div>
+      <div id="eib-grade-buttons" class="eib-grade-buttons hidden">
+        <p>How did you do?</p>
+        <div class="eib-grade-row">
+          <button class="btn btn-danger btn-eib-grade" data-eib-grade="0">Missed it</button>
+          <button class="btn btn-warning btn-eib-grade" data-eib-grade="1">Partial</button>
+          <button class="btn btn-success btn-eib-grade" data-eib-grade="2">Nailed it</button>
+        </div>
+      </div>
+      <button id="eib-next-btn" class="btn btn-primary btn-lg hidden">Next Question</button>
+    </div>
+
+    <!-- ===================== IMPORT MODAL ===================== -->
+    <div id="import-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Import Questions</h2>
+          <button id="close-import" class="modal-close">&times;</button>
+        </div>
+        <p>Paste the JSON array of questions generated by Claude below:</p>
+        <textarea id="import-json" placeholder='[{"id":"custom_001","module":1,...}]'></textarea>
+        <div class="modal-actions">
+          <button id="do-import" class="btn btn-primary">Import</button>
+          <button id="cancel-import" class="btn btn-secondary">Cancel</button>
+        </div>
+        <p id="import-status" class="import-status"></p>
+      </div>
+    </div>
+
+    <!-- ===================== FORMULA MODAL ===================== -->
+    <div id="formula-modal" class="modal hidden">
+      <div class="modal-content modal-content-lg">
+        <div class="modal-header">
+          <h2>Formula Quick Reference</h2>
+          <button id="close-formula" class="modal-close">&times;</button>
+        </div>
+        <input type="text" id="formula-search" class="formula-search" placeholder="Search formulas...">
+        <div id="formula-list" class="formula-list"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
