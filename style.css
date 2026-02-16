@@ -1334,6 +1334,104 @@ body {
 }
 
 /* ============================================================
+   BATTLE PLAN
+   ============================================================ */
+.bp-card {
+  background: var(--bg2);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.bp-card.bp-urgent {
+  border-color: var(--error);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.08), var(--bg2));
+}
+.bp-card.bp-soon {
+  border-color: var(--warning);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), var(--bg2));
+}
+.bp-card h2 {
+  font-size: 1.1rem;
+  margin-bottom: 12px;
+}
+.bp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.bp-countdown {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.bp-urgent .bp-countdown { color: var(--error); }
+.bp-soon .bp-countdown { color: var(--warning); }
+.bp-set-date {
+  text-align: center;
+}
+.bp-set-date p {
+  margin-bottom: 12px;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+.bp-date-input {
+  padding: 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 14px;
+  margin-right: 8px;
+  color-scheme: dark;
+}
+.bp-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bp-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.bp-task:hover {
+  border-color: var(--primary);
+  background: rgba(99, 102, 241, 0.05);
+}
+.bp-task-label {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+}
+.bp-task-go {
+  color: var(--text-dim);
+  font-size: 16px;
+}
+
+/* Gap prompt textarea */
+#gap-prompt {
+  width: 100%;
+  min-height: 300px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  resize: vertical;
+  margin-bottom: 12px;
+}
+
+/* ============================================================
    STREAK CARD
    ============================================================ */
 .stat-card.streak-card {

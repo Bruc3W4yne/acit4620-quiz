@@ -35,7 +35,9 @@
     // Mistake journal
     mistakes: loadJSON('acit4620_mistakes') || {},
     // Explain-It-Back
-    eibCards: [], eibIndex: 0
+    eibCards: [], eibIndex: 0,
+    // Custom flashcards (imported)
+    customFlashcards: loadJSON('acit4620_custom_fc') || []
   };
 
   // ---- Helpers ----
@@ -165,6 +167,9 @@
 
     // Predictor card
     $('#predictor-card').innerHTML = buildPredictorContent();
+
+    // Battle plan
+    buildBattlePlan();
 
     // Study Next button
     const studyNext = computeStudyNext();
@@ -333,6 +338,8 @@
         saveJSON('acit4620_mistakes', {});
         saveJSON('acit4620_sessions', []);
         saveJSON('acit4620_streak', state.streak);
+        state.customFlashcards = [];
+        saveJSON('acit4620_custom_fc', []);
         buildHome();
       }
     });
@@ -391,6 +398,11 @@
 
     // Share Results
     $('#btn-share').addEventListener('click', shareResults);
+
+    // Fill Content Gaps
+    $('#start-gap-fill').addEventListener('click', showGapPrompt);
+    $('#close-gap').addEventListener('click', () => $('#gap-modal').classList.add('hidden'));
+    $('#copy-gap').addEventListener('click', copyGapPrompt);
   }
 
   // ---- START QUIZ ----
@@ -914,31 +926,78 @@ Rules for generating questions:
     const status = $('#import-status');
     try {
       const data = JSON.parse(raw);
-      if (!Array.isArray(data)) throw new Error('Must be a JSON array');
 
-      let count = 0;
-      const existingIds = new Set(state.allQuestions.map(q => q.id));
-      data.forEach(q => {
-        if (q.id && q.question && q.options && q.correct && !existingIds.has(q.id)) {
-          q.module = q.module || 0;
-          q.type = q.type || 'single';
-          q.explanation = q.explanation || '';
-          q.source = q.source || 'imported';
-          state.customQuestions.push(q);
-          state.allQuestions.push(q);
-          existingIds.add(q.id);
-          count++;
+      // Handle combined format: {questions: [...], flashcards: [...]}
+      if (!Array.isArray(data) && typeof data === 'object') {
+        const msg = [];
+        if (data.questions && Array.isArray(data.questions)) {
+          msg.push(`${importQuestionArray(data.questions)} questions`);
         }
-      });
+        if (data.flashcards && Array.isArray(data.flashcards)) {
+          msg.push(`${importFlashcardArray(data.flashcards)} flashcards`);
+        }
+        if (msg.length === 0) throw new Error('No "questions" or "flashcards" key found');
+        status.textContent = `Imported: ${msg.join(' + ')}!`;
+        status.className = 'import-status success';
+        buildHome();
+        return;
+      }
 
-      saveJSON('acit4620_custom', state.customQuestions);
-      status.textContent = `Successfully imported ${count} new questions!`;
-      status.className = 'import-status success';
+      if (!Array.isArray(data)) throw new Error('Must be a JSON array or {questions:[], flashcards:[]}');
+
+      // Auto-detect: flashcard (has answer, no options) vs question
+      if (data.length > 0 && data[0].answer && !data[0].options) {
+        const count = importFlashcardArray(data);
+        status.textContent = `Imported ${count} flashcards!`;
+        status.className = 'import-status success';
+      } else {
+        const count = importQuestionArray(data);
+        status.textContent = `Imported ${count} questions!`;
+        status.className = 'import-status success';
+      }
       buildHome();
     } catch (e) {
-      status.textContent = `Error: ${e.message}. Make sure you paste a valid JSON array.`;
+      status.textContent = `Error: ${e.message}`;
       status.className = 'import-status error';
     }
+  }
+
+  function importQuestionArray(data) {
+    let count = 0;
+    const existingIds = new Set(state.allQuestions.map(q => q.id));
+    data.forEach(q => {
+      if (q.id && q.question && q.options && q.correct && !existingIds.has(q.id)) {
+        q.module = q.module || 0;
+        q.type = q.type || 'single';
+        q.explanation = q.explanation || '';
+        q.source = q.source || 'imported';
+        state.customQuestions.push(q);
+        state.allQuestions.push(q);
+        existingIds.add(q.id);
+        count++;
+      }
+    });
+    saveJSON('acit4620_custom', state.customQuestions);
+    return count;
+  }
+
+  function importFlashcardArray(data) {
+    let count = 0;
+    const allFC = typeof FLASHCARDS !== 'undefined' ? FLASHCARDS : [];
+    const existingIds = new Set([...allFC, ...state.customFlashcards].map(fc => fc.id));
+    data.forEach(fc => {
+      if (fc.id && fc.question && fc.answer && !existingIds.has(fc.id)) {
+        fc.module = fc.module || 0;
+        fc.topic = fc.topic || '';
+        fc.keywords = fc.keywords || [];
+        fc.source = fc.source || 'imported';
+        state.customFlashcards.push(fc);
+        existingIds.add(fc.id);
+        count++;
+      }
+    });
+    saveJSON('acit4620_custom_fc', state.customFlashcards);
+    return count;
   }
 
   function exportQuestions() {
@@ -956,7 +1015,8 @@ Rules for generating questions:
   // FLASHCARDS
   // ============================================================
   function startFlashcards() {
-    state.fcCards = shuffle([...FLASHCARDS]);
+    const allFC = [...FLASHCARDS, ...state.customFlashcards];
+    state.fcCards = shuffle(allFC);
     state.fcIndex = 0;
     showScreen('flashcard-screen');
     renderFlashcard();
@@ -1631,11 +1691,12 @@ Rules for generating questions:
   // EXPLAIN-IT-BACK MODE
   // ============================================================
   function startExplainItBack() {
-    if (typeof FLASHCARDS === 'undefined' || FLASHCARDS.length === 0) {
+    const allFC = typeof FLASHCARDS !== 'undefined' ? [...FLASHCARDS, ...state.customFlashcards] : [...state.customFlashcards];
+    if (allFC.length === 0) {
       alert('No flashcards available.');
       return;
     }
-    state.eibCards = shuffle([...FLASHCARDS]);
+    state.eibCards = shuffle(allFC);
     state.eibIndex = 0;
     showScreen('eib-screen');
     renderEIBQuestion();
@@ -1743,6 +1804,237 @@ Rules for generating questions:
     const btn = $('#btn-share');
     btn.textContent = 'Copied!';
     setTimeout(() => { btn.textContent = 'Share Results'; }, 2000);
+  }
+
+  // ============================================================
+  // BATTLE PLAN & GAP FILLER
+  // ============================================================
+  function buildBattlePlan() {
+    const examDate = loadJSON('acit4620_exam_date');
+    const container = $('#battle-plan');
+
+    if (!examDate) {
+      container.innerHTML = `<div class="bp-card">
+        <h2>Exam Countdown</h2>
+        <div class="bp-set-date">
+          <p>Set your exam date to get a focused study plan</p>
+          <input type="date" id="exam-date-input" class="bp-date-input">
+          <button id="btn-set-exam" class="btn btn-primary btn-sm">Set</button>
+        </div>
+      </div>`;
+      const setBtn = $('#btn-set-exam');
+      if (setBtn) {
+        setBtn.addEventListener('click', () => {
+          const val = $('#exam-date-input').value;
+          if (val) { saveJSON('acit4620_exam_date', val); buildBattlePlan(); }
+        });
+      }
+      return;
+    }
+
+    const now = new Date();
+    const exam = new Date(examDate + 'T23:59:59');
+    const diffMs = exam - now;
+    const daysLeft = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+
+    // Build task list based on current data
+    const tasks = [];
+
+    // 1. Content gaps
+    const allFC = typeof FLASHCARDS !== 'undefined' ? [...FLASHCARDS, ...state.customFlashcards] : [...state.customFlashcards];
+    const fcPerMod = {};
+    allFC.forEach(fc => { fcPerMod[fc.module] = (fcPerMod[fc.module] || 0) + 1; });
+    const thinModules = Object.keys(MODULE_NAMES).filter(m => (fcPerMod[parseInt(m)] || 0) < 4);
+    if (thinModules.length > 0) {
+      tasks.push({ label: `Generate flashcards for ${thinModules.length} weak modules`, action: 'gap-fill', priority: 1 });
+    }
+
+    // 2. Weakest module quiz
+    const modules = [...new Set(state.allQuestions.map(q => q.module))];
+    let weakestMod = null, weakestPct = 100;
+    modules.forEach(m => {
+      const { pct } = getModuleMastery(m);
+      if (pct < weakestPct) { weakestPct = pct; weakestMod = m; }
+    });
+    if (weakestMod !== null && weakestPct < 80) {
+      tasks.push({ label: `Quiz: M${weakestMod} ${MODULE_NAMES[weakestMod]} (${weakestPct}%)`, action: 'weak-quiz', priority: 2 });
+    }
+
+    // 3. Flashcards
+    if (allFC.length > 0) {
+      tasks.push({ label: `Flashcards: Review all ${allFC.length} cards`, action: 'flashcards', priority: 3 });
+    }
+
+    // 4. Explain-It-Back
+    if (allFC.length > 0) {
+      tasks.push({ label: 'Explain-It-Back: Written section prep', action: 'eib', priority: 4 });
+    }
+
+    // 5. Mistake drill
+    const mistakeCount = Object.keys(state.mistakes).length;
+    if (mistakeCount > 0) {
+      tasks.push({ label: `Drill ${mistakeCount} mistakes`, action: 'drill-mistakes', priority: 5 });
+    }
+
+    // 6. Exam sim
+    tasks.push({ label: 'Full exam simulation (3h timed)', action: 'exam-sim', priority: 6 });
+
+    // 7. Quick recap
+    if (typeof QUICK_RECAPS !== 'undefined' && QUICK_RECAPS.length > 0) {
+      tasks.push({ label: 'Quick recap: All modules', action: 'recap', priority: 7 });
+    }
+
+    const urgencyClass = daysLeft <= 1 ? 'bp-urgent' : daysLeft <= 3 ? 'bp-soon' : '';
+    const daysText = daysLeft === 0 ? 'EXAM TODAY' : daysLeft === 1 ? 'EXAM TOMORROW' : `EXAM IN ${daysLeft} DAYS`;
+
+    const tasksHtml = tasks.sort((a, b) => a.priority - b.priority).map(t =>
+      `<div class="bp-task" data-bp-action="${t.action}">
+        <span class="bp-task-label">${t.label}</span>
+        <span class="bp-task-go">&rarr;</span>
+      </div>`
+    ).join('');
+
+    container.innerHTML = `<div class="bp-card ${urgencyClass}">
+      <div class="bp-header">
+        <div class="bp-countdown">${daysText}</div>
+        <button id="btn-clear-exam" class="btn btn-sm btn-secondary">&times;</button>
+      </div>
+      <div class="bp-tasks">${tasksHtml}</div>
+    </div>`;
+
+    // Bind task clicks
+    container.querySelectorAll('.bp-task').forEach(el => {
+      el.addEventListener('click', () => executeBattleTask(el.dataset.bpAction));
+    });
+    const clearBtn = $('#btn-clear-exam');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        localStorage.removeItem('acit4620_exam_date');
+        buildBattlePlan();
+      });
+    }
+  }
+
+  function executeBattleTask(action) {
+    switch (action) {
+      case 'gap-fill':
+        showGapPrompt();
+        break;
+      case 'weak-quiz': {
+        const modules = [...new Set(state.allQuestions.map(q => q.module))];
+        let w = 0, wp = 100;
+        modules.forEach(m => { const { pct } = getModuleMastery(m); if (pct < wp) { wp = pct; w = m; } });
+        const pool = shuffle(state.allQuestions.filter(q => q.module === w)).slice(0, 20);
+        state.quizQuestions = pool;
+        state.currentIndex = 0;
+        state.answers = {};
+        state.results = {};
+        state.mode = 'all';
+        state.timerSeconds = 0;
+        $('#quiz-timer').classList.add('hidden');
+        showScreen('quiz-screen');
+        $('#btn-formulas').classList.remove('hidden');
+        renderQuestion();
+        break;
+      }
+      case 'flashcards': startFlashcards(); break;
+      case 'eib': startExplainItBack(); break;
+      case 'drill-mistakes': drillMistakes(); break;
+      case 'exam-sim': state.mode = 'exam'; startQuiz(); break;
+      case 'recap': showRecap(); break;
+    }
+  }
+
+  function showGapPrompt() {
+    const allFC = typeof FLASHCARDS !== 'undefined' ? [...FLASHCARDS, ...state.customFlashcards] : [...state.customFlashcards];
+    const fcPerMod = {};
+    allFC.forEach(fc => { fcPerMod[fc.module] = (fcPerMod[fc.module] || 0) + 1; });
+
+    const qByType = { single: 0, multi: 0, truefalse: 0 };
+    state.allQuestions.forEach(q => { qByType[q.type] = (qByType[q.type] || 0) + 1; });
+
+    const mods = Object.keys(MODULE_NAMES);
+    const thinFC = mods.filter(m => (fcPerMod[parseInt(m)] || 0) < 6);
+
+    const gapLines = [];
+    thinFC.forEach(m => {
+      const count = fcPerMod[parseInt(m)] || 0;
+      gapLines.push(`- Module ${m} (${MODULE_NAMES[m]}): ${count} flashcards, need ${Math.max(6 - count, 3)} more`);
+    });
+    if (qByType.multi < 25) gapLines.push(`- Multi-choice questions: have ${qByType.multi}, need ${25 - qByType.multi} more`);
+
+    const fcModuleList = thinFC.map(m => `Module ${m} (${MODULE_NAMES[m]})`).join(', ');
+    const ts = Date.now();
+
+    const prompt = `I need study content for my ACIT4620 Computational Intelligence exam. Please generate BOTH flashcards and quiz questions to fill my content gaps.
+
+CONTENT GAPS TO FILL:
+${gapLines.join('\n')}
+
+TASK 1: Generate flashcards for: ${fcModuleList}
+Generate 5-8 flashcards per module listed above. Each flashcard should test a concept likely to appear in the written section of the exam (sections 4-8, worth 60% of the grade).
+
+TASK 2: Generate 15 additional multi-choice questions across all modules.
+
+IMPORTANT: Output a single JSON object with two keys. No markdown, no explanation, ONLY the JSON:
+
+{
+  "flashcards": [
+    {
+      "id": "fc_import_${ts}_001",
+      "module": 0,
+      "topic": "Topic Name",
+      "question": "Explain/define/compare...",
+      "answer": "Detailed answer (2-5 sentences or bullet points)...",
+      "keywords": ["keyword1", "keyword2"],
+      "source": "generated"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q_import_${ts}_001",
+      "module": 0,
+      "topic": "Topic Name",
+      "type": "multi",
+      "question": "Which of the following are correct about X?",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correct": [0, 2],
+      "explanation": "Explanation of the correct answers.",
+      "source": "generated"
+    }
+  ]
+}
+
+Module numbers: 0=AI/CI Overview, 1=Neural Networks, 2=Deep Learning, 3=Fuzzy Systems, 4=Hybrid CI (ANFIS, neuro-evolution), 5=Complex Networks, 6=Future of AI
+
+For flashcards:
+- Questions should require detailed written answers (not yes/no)
+- Cover key formulas, comparisons, definitions, and exam-likely topics
+- Answers should be exam-quality (what you'd write on a test)
+- Use sequential IDs: fc_import_${ts}_001, fc_import_${ts}_002, etc.
+
+For questions:
+- Focus on "multi" type (multiple correct answers) since I'm short on those
+- Include some "truefalse" and "single" types too
+- Use sequential IDs: q_import_${ts}_001, q_import_${ts}_002, etc.`;
+
+    $('#gap-prompt').value = prompt;
+    $('#gap-modal').classList.remove('hidden');
+  }
+
+  function copyGapPrompt() {
+    const ta = $('#gap-prompt');
+    ta.select();
+    navigator.clipboard.writeText(ta.value).then(() => {
+      const btn = $('#copy-gap');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy to Clipboard'; }, 2000);
+    }).catch(() => {
+      document.execCommand('copy');
+      const btn = $('#copy-gap');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy to Clipboard'; }, 2000);
+    });
   }
 
   // ---- BOOT ----
